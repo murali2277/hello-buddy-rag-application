@@ -7,12 +7,16 @@ import argparse
 import time
 from pathlib import Path
 
+# Setup paths and environment
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.makedirs(os.path.join(BASE_DIR, "logs"), exist_ok=True)
+
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[
-        logging.FileHandler("indexing.log", encoding="utf-8"),
+        logging.FileHandler(os.path.join(BASE_DIR, "logs", "indexing.log"), encoding="utf-8"),
         logging.StreamHandler(sys.stdout)
     ]
 )
@@ -258,7 +262,7 @@ def main():
     else:
         logger.info(f"Collection '{collection_name}' already exists in Qdrant Cloud. Resuming indexing...")
     
-    input_dir = Path("dataset_markdown")
+    input_dir = Path(os.path.join(BASE_DIR, "data", "dataset_markdown"))
     if not input_dir.exists():
         logger.error(f"Markdown directory does not exist: {input_dir}. Have you run convert_books.py?")
         sys.exit(1)

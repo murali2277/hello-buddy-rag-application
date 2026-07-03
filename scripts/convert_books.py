@@ -12,12 +12,16 @@ try:
 except ImportError:
     pass
 
+# Setup paths and environment
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.makedirs(os.path.join(BASE_DIR, "logs"), exist_ok=True)
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[
-        logging.FileHandler("conversion.log", encoding="utf-8"),
+        logging.FileHandler(os.path.join(BASE_DIR, "logs", "conversion.log"), encoding="utf-8"),
         logging.StreamHandler(sys.stdout)
     ]
 )
@@ -61,14 +65,14 @@ def main():
     parser.add_argument(
         "--input-dir", 
         type=str, 
-        default="dataset", 
-        help="Directory containing the source PDF files (default: dataset)"
+        default=os.path.join(BASE_DIR, "data", "dataset"), 
+        help="Directory containing the source PDF files"
     )
     parser.add_argument(
         "--output-dir", 
         type=str, 
-        default="dataset_markdown", 
-        help="Directory to save the converted Markdown files (default: dataset_markdown)"
+        default=os.path.join(BASE_DIR, "data", "dataset_markdown"), 
+        help="Directory to save the converted Markdown files"
     )
     parser.add_argument(
         "--force", 

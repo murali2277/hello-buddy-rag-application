@@ -1,8 +1,22 @@
-# Node.js
+# Dependencies
 node_modules/
 dist/
 dist-ssr/
-*.local
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
 
 # Logs
 logs/
@@ -12,44 +26,6 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-.venv/
-venv/
-ENV/
-env.bak/
-venv.bak/
-
-# Environment variables
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-*.env
 
 # Editor & OS files
 .vscode/
@@ -63,6 +39,6 @@ Thumbs.db
 *.sln
 *.sw?
 
-# Data & Datasets
-dataset/
-dataset_markdown/
+# Data storage (Raw books and Markdown output)
+data/dataset/
+data/dataset_markdown/
