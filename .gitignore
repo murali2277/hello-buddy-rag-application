@@ -42,3 +42,4 @@ Thumbs.db
 # Data storage (Raw books and Markdown output)
 data/dataset/
 data/dataset_markdown/
+./logs
