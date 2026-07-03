@@ -1,0 +1,4 @@
+docling
+python-dotenv
+google-genai
+qdrant-client
