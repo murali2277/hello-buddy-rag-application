@@ -12,6 +12,8 @@ export default function ChatInterface() {
   const [latestTyped, setLatestTyped] = useState('');
   // Error toast for rate-limit / API errors (not dumped into chat)
   const [errorToast, setErrorToast] = useState(null);
+  // Voice toggle state
+  const [isMuted, setIsMuted] = useState(() => localStorage.getItem('hb_muted') === 'true');
   
   const timerRef = useRef(null);
   // Ref for the Spline canvas container — used to block zoom/drag without killing hover
@@ -19,33 +21,86 @@ export default function ChatInterface() {
   // Sentinel element at bottom of chat list — scroll target
   const scrollBottomRef = useRef(null);
 
+  // SpeechSynthesis voice utility
+  const speakText = (text) => {
+    if (isMuted) return;
+    try {
+      window.speechSynthesis.cancel();
+      
+      // Clean up markdown formatting so text reader flows naturally
+      const clean = text.replace(/[*`#_]/g, '');
+      const utterance = new SpeechSynthesisUtterance(clean);
+      const voices = window.speechSynthesis.getVoices();
+      
+      // Use standard English system voice
+      const voice = voices.find(v => v.lang.startsWith('en') && v.name.includes('Google')) || voices.find(v => v.lang.startsWith('en'));
+      if (voice) utterance.voice = voice;
+      
+      utterance.rate = 1.0;
+      utterance.pitch = 0.95;
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      console.error('Speech synthesis failed:', e);
+    }
+  };
+
+  const toggleMute = () => {
+    const nextMuted = !isMuted;
+    setIsMuted(nextMuted);
+    localStorage.setItem('hb_muted', String(nextMuted));
+    if (nextMuted) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  // Clean up any speaking voice on component unmount
+  useEffect(() => {
+    return () => {
+      window.speechSynthesis.cancel();
+    };
+  }, []);
+
   // Block scroll-wheel zoom and click-drag rotation on the Spline scene,
   // but allow mousemove hover events to pass through (keeps wizard cursor-reactive)
   useEffect(() => {
     const el = splineContainerRef.current;
     if (!el) return;
 
+    const isInsideSpline = (target) => el === target || el.contains(target);
+
     // Block wheel zoom
     const blockWheel = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-    };
-
-    // Block pointer drag (when a mouse button is held down)
-    const blockDrag = (e) => {
-      if (e.buttons > 0) {
+      if (isInsideSpline(e.target)) {
         e.preventDefault();
         e.stopPropagation();
       }
     };
 
-    el.addEventListener('wheel', blockWheel, { passive: false });
-    el.addEventListener('pointermove', blockDrag, { passive: false });
-    el.addEventListener('pointerdown', (e) => e.preventDefault(), { passive: false });
+    // Block mouse clicks/drags that rotate or pan
+    const blockMouseDown = (e) => {
+      if (isInsideSpline(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    // Block mobile touch gestures / drag / pinch
+    const blockTouchStart = (e) => {
+      if (isInsideSpline(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    // Add capturing listeners to window to catch events before Spline's internal listeners
+    window.addEventListener('wheel', blockWheel, { capture: true, passive: false });
+    window.addEventListener('mousedown', blockMouseDown, { capture: true, passive: false });
+    window.addEventListener('touchstart', blockTouchStart, { capture: true, passive: false });
 
     return () => {
-      el.removeEventListener('wheel', blockWheel);
-      el.removeEventListener('pointermove', blockDrag);
+      window.removeEventListener('wheel', blockWheel, { capture: true });
+      window.removeEventListener('mousedown', blockMouseDown, { capture: true });
+      window.removeEventListener('touchstart', blockTouchStart, { capture: true });
     };
   }, []);
 
@@ -129,12 +184,13 @@ export default function ChatInterface() {
     if (!query.trim() || loading) return;
 
     const userQuery = query;
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
     setQuery('');
     setLoading(true);
     startTimer();
 
     try {
-      const response = await fetch('http://localhost:8000/api/query', {
+      const response = await fetch(`${apiUrl}/api/query`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -153,6 +209,8 @@ export default function ChatInterface() {
           thoughtTime: thoughtSecs,
           citations: data.citations || []
         }]);
+        // Speak the answer aloud
+        speakText(data.answer);
       } else {
         // Show rate-limit / server errors as a toast, not in the chat
         const errMsg = parseErrorMessage(data.detail);
@@ -160,7 +218,7 @@ export default function ChatInterface() {
       }
     } catch (err) {
       stopTimer();
-      showErrorToast('🔌 Cannot reach the RAG server. Make sure uvicorn is running on port 8000.');
+      showErrorToast(`Cannot reach the server at ${apiUrl}. Make sure the backend is running.`);
     } finally {
       setLoading(false);
     }
@@ -191,8 +249,14 @@ export default function ChatInterface() {
       {responses.length > 0 && (
         <div style={styles.floatingScroll} className="fade-in">
           <div style={styles.scrollHeader}>
-            <div style={styles.scrollHeaderLeft} />
-            <button style={styles.closeBtn} onClick={() => { setResponses([]); setLatestTyped(''); }}>✕ Close All</button>
+            <button style={styles.muteBtn} onClick={toggleMute}>
+              {isMuted ? '🔈 Play Voice' : '🔊 Speaking'}
+            </button>
+            <button style={styles.closeBtn} onClick={() => { 
+              setResponses([]); 
+              setLatestTyped(''); 
+              window.speechSynthesis.cancel(); 
+            }}>✕ Close All</button>
           </div>
 
           <div style={styles.scrollContent}>
@@ -402,6 +466,18 @@ const styles = {
     cursor: 'pointer',
     fontFamily: 'var(--font-accent)',
     letterSpacing: '0.5px',
+  },
+  muteBtn: {
+    backgroundColor: 'transparent',
+    border: 'none',
+    color: '#ff8f00',
+    fontSize: '11px',
+    cursor: 'pointer',
+    fontFamily: 'var(--font-accent)',
+    letterSpacing: '0.5px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
   },
   scrollContent: {
     padding: '24px 24px 20px 24px',
