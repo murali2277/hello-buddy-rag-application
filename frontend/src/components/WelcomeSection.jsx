@@ -2,11 +2,11 @@ import React from 'react';
 
 export default function WelcomeSection({ onStart }) {
   return (
-    <div style={styles.container} className="fade-in">
+    <div style={styles.container} className="fade-in welcome-container">
       {/* Decorative large outline background watermark for visual density (Maximalism) */}
       <div style={styles.watermark}>SEC_RAG</div>
 
-      <div style={styles.centerCard}>
+      <div style={styles.centerCard} className="welcome-card">
         {/* Decorative corner brackets (Cyberpunk aesthetic) */}
         <div style={{ ...styles.bracket, ...styles.bracketTL }} />
         <div style={{ ...styles.bracket, ...styles.bracketTR }} />
@@ -15,7 +15,7 @@ export default function WelcomeSection({ onStart }) {
 
         {/* Brand / Logo Title */}
         <div style={styles.titleWrapper}>
-          <h1 style={styles.title}>hello buddy</h1>
+          <h1 style={styles.title} className="welcome-title">hello buddy</h1>
           <div style={styles.titleBadge}>v1.2.0-secure</div>
         </div>
         
@@ -25,27 +25,23 @@ export default function WelcomeSection({ onStart }) {
         </p>
 
         {/* High-density live database metrics grid (Maximalism) */}
-        <div style={styles.metricsGrid}>
-          <div style={styles.metricCard}>
-            <div style={styles.metricVal}>24</div>
+        <div style={styles.metricsGrid} className="welcome-metrics-grid">
+          <div style={styles.metricCard} className="welcome-metric-card">
+            <div style={styles.metricVal} className="welcome-metric-val">24</div>
             <div style={styles.metricLbl}>CORPUS BOOKS</div>
           </div>
-          <div style={styles.metricCard}>
-            <div style={styles.metricVal}>15,482</div>
+          <div style={styles.metricCard} className="welcome-metric-card">
+            <div style={styles.metricVal} className="welcome-metric-val">15,482</div>
             <div style={styles.metricLbl}>VECTORS INDEXED</div>
           </div>
-          <div style={styles.metricCard}>
-            <div style={styles.metricVal}>3,072</div>
+          <div style={styles.metricCard} className="welcome-metric-card">
+            <div style={styles.metricVal} className="welcome-metric-val">3,072</div>
             <div style={styles.metricLbl}>DIMENSIONS</div>
           </div>
-          {/* <div style={styles.metricCard}>
-            <div style={styles.metricVal}>FLASH</div>
-            <div style={styles.metricLbl}>LLM ENGINE</div>
-          </div> */}
         </div>
 
         {/* Neon Orange Sharp Action button */}
-        <button style={styles.button} onClick={onStart} className="start-btn">
+        <button style={styles.button} onClick={onStart} className="start-btn welcome-button">
           EXECUTE DISCUSSION PROTOCOL &gt;&gt;
         </button>
       </div>

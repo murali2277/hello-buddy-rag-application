@@ -11,7 +11,9 @@ from dotenv import load_dotenv
 
 # Setup paths and environment
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Try loading from the root directory first, then the backend directory
 load_dotenv(os.path.join(BASE_DIR, ".env"))
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")

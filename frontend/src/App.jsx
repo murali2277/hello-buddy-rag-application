@@ -16,14 +16,14 @@ function App() {
       <GlowEffect />
 
       {/* Top Header Navbar */}
-      <header style={styles.navbar}>
-        <div style={styles.brand} onClick={goToWelcome}>
+      <header style={styles.navbar} className="app-navbar">
+        <div style={styles.brand} onClick={goToWelcome} className="app-brand">
           <span style={styles.brandLogo}>buddy.</span>
         </div>
         <div style={styles.navLinks}>
           {/* <a href="https://qdrant.tech" target="_blank" rel="noreferrer" style={styles.navLink}>Qdrant</a>
           <a href="https://ai.google.dev" target="_blank" rel="noreferrer" style={styles.navLink}>Gemini</a> */}
-          <button style={styles.actionBtn} onClick={() => alert('Knowledge Base: 24 Cybersecurity Reference Books (Ethics, Forensic, Netsec).')}>
+          <button style={styles.actionBtn} onClick={() => alert('Knowledge Base: 24 Cybersecurity Reference Books (Ethics, Forensic, Netsec).')} className="app-action-btn">
             Lib Info
           </button>
         </div>

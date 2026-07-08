@@ -103,3 +103,100 @@ body {
   pointer-events: none;
   z-index: 0;
 }
+
+/* ==========================================================================
+   Responsive Media Queries (Mobile & Tablet Layout Optimization)
+   ========================================================================== */
+
+/* Mobile view: screens up to 768px */
+@media (max-width: 768px) {
+  /* Navbar and Brand logo */
+  .app-navbar {
+    padding: 16px 20px !important;
+  }
+  .app-brand span {
+    font-size: 20px !important;
+  }
+  .app-action-btn {
+    padding: 6px 12px !important;
+    font-size: 10px !important;
+  }
+
+  /* Welcome Portal section */
+  .welcome-container {
+    padding: 90px 16px 40px 16px !important;
+  }
+  .welcome-card {
+    padding: 36px 24px !important;
+    margin: 0 auto !important;
+  }
+  .welcome-title {
+    font-size: 38px !important;
+  }
+  .welcome-metrics-grid {
+    grid-template-columns: 1fr !important; /* Stack elements vertically */
+    gap: 12px !important;
+    margin-bottom: 24px !important;
+  }
+  .welcome-metric-card {
+    padding: 12px 16px !important;
+    text-align: left !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+  }
+  .welcome-metric-card .welcome-metric-val {
+    margin-bottom: 0 !important;
+    font-size: 20px !important;
+  }
+  .welcome-button {
+    padding: 15px !important;
+    font-size: 12px !important;
+    letter-spacing: 2px !important;
+  }
+
+  /* Chat workspace panels */
+  .chat-canvas-container {
+    transform: translateX(0) !important; /* Center the Spline 3D model */
+    opacity: 0.35 !important; /* Make backdrop transparent for text contrast */
+  }
+  .chat-scroll-panel {
+    left: 16px !important;
+    right: 16px !important;
+    width: auto !important;
+    top: 76px !important;
+    max-height: calc(100vh - 240px) !important;
+  }
+  .chat-input-panel {
+    left: 16px !important;
+    right: 16px !important;
+    width: auto !important;
+    bottom: 16px !important;
+    padding: 14px 18px !important;
+  }
+  .chat-error-toast {
+    left: 16px !important;
+    right: 16px !important;
+    width: auto !important;
+    bottom: 124px !important;
+  }
+}
+
+/* Tablet view: screens between 769px and 1024px */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .chat-scroll-panel {
+    width: 460px !important;
+    left: 30px !important;
+  }
+  .chat-input-panel {
+    width: 460px !important;
+    left: 30px !important;
+  }
+  .chat-error-toast {
+    width: 460px !important;
+    left: 30px !important;
+  }
+  .chat-canvas-container {
+    transform: translateX(10%) !important;
+  }
+}

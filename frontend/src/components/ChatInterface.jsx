@@ -7,7 +7,16 @@ export default function ChatInterface() {
   const [thoughtSecs, setThoughtSecs] = useState(0);
   
   // History of all responses — persisted until page refresh or
-  const [responses, setResponses] = useState([]);
+  const [responses, setResponses] = useState([
+    {
+      id: 'welcome',
+      query: '',
+      answer: 'Welcome buddy! What would you like to know in cybersecurity?',
+      thoughtTime: null,
+      citations: [],
+      isSystem: true
+    }
+  ]);
   // Typewriter text only for the latest response
   const [latestTyped, setLatestTyped] = useState('');
   // Error toast for rate-limit / API errors (not dumped into chat)
@@ -53,9 +62,14 @@ export default function ChatInterface() {
     }
   };
 
-  // Clean up any speaking voice on component unmount
+  // Speak the welcome message on mount and clean up on unmount
   useEffect(() => {
+    const timeout = setTimeout(() => {
+      speakText('Welcome buddy! What would you like to know in cybersecurity?');
+    }, 250);
+
     return () => {
+      clearTimeout(timeout);
       window.speechSynthesis.cancel();
     };
   }, []);
@@ -239,7 +253,7 @@ export default function ChatInterface() {
   return (
     <div style={styles.container} className="fade-in">
       {/* Full-screen 3D interactive backdrop */}
-      <div style={styles.canvasContainer} ref={splineContainerRef}>
+      <div style={styles.canvasContainer} className="chat-canvas-container" ref={splineContainerRef}>
         <Spline scene="https://prod.spline.design/6OxFpxCpiZQPFH7O/scene.splinecode" />
       </div>
 
@@ -247,15 +261,23 @@ export default function ChatInterface() {
 
       {/* RAG response history scroll panel */}
       {responses.length > 0 && (
-        <div style={styles.floatingScroll} className="fade-in">
+        <div style={styles.floatingScroll} className="fade-in chat-scroll-panel">
           <div style={styles.scrollHeader}>
-            <button style={styles.muteBtn} onClick={toggleMute}>
-              {isMuted ? '🔈 Play Voice' : '🔊 Speaking'}
-            </button>
+            <div style={styles.scrollHeaderLeft} />
             <button style={styles.closeBtn} onClick={() => { 
-              setResponses([]); 
+              setResponses([
+                {
+                  id: 'welcome',
+                  query: '',
+                  answer: 'Welcome buddy! What would you like to know in cybersecurity?',
+                  thoughtTime: null,
+                  citations: [],
+                  isSystem: true
+                }
+              ]); 
               setLatestTyped(''); 
               window.speechSynthesis.cancel(); 
+              speakText('Welcome buddy! What would you like to know in cybersecurity?');
             }}>✕ Close All</button>
           </div>
 
@@ -265,12 +287,14 @@ export default function ChatInterface() {
               const displayText = isLatest ? latestTyped : resp.answer;
               return (
                 <div key={resp.id} style={idx > 0 ? { ...styles.responseBlock, borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '20px', marginTop: '20px' } : styles.responseBlock}>
-                  {/* User query bubble — right aligned */}
-                  <div style={styles.queryRow}>
-                    <div style={styles.scrollQuery}>
-                      <span style={styles.queryLabel}>Q{idx + 1} </span>"{resp.query}"
+                  {/* User query bubble — right aligned (skipped for initial welcome message) */}
+                  {!resp.isSystem && (
+                    <div style={styles.queryRow}>
+                      <div style={styles.scrollQuery}>
+                        <span style={styles.queryLabel}>Q{idx} </span>"{resp.query}"
+                      </div>
                     </div>
-                  </div>
+                  )}
                   {/* {resp.thoughtTime !== null && (
                     <div style={styles.thoughtTag}>
                       ⚡ {resp.thoughtTime}s
@@ -303,7 +327,7 @@ export default function ChatInterface() {
 
       {/* Error toast — appears above the query panel for rate-limit & API errors */}
       {errorToast && (
-        <div style={styles.errorToast}>
+        <div style={styles.errorToast} className="chat-error-toast">
           <span style={styles.errorIcon}>⚠</span>
           <span style={styles.errorMsg}>{errorToast}</span>
           <button style={styles.errorClose} onClick={() => setErrorToast(null)}>✕</button>
@@ -311,9 +335,30 @@ export default function ChatInterface() {
       )}
 
       {/* Floating Query Console Panel */}
-      <div style={styles.inputOverlay}>
+      <div style={styles.inputOverlay} className="chat-input-panel">
         <div style={styles.inputHeader}>
           <span style={styles.inputTitle}>WIZARD QUERY DECK</span>
+          <button style={styles.muteBtn} onClick={toggleMute}>
+            {isMuted ? (
+              <>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="22" y1="9" x2="16" y2="15"></line>
+                  <line x1="16" y1="9" x2="22" y2="15"></line>
+                </svg>
+                Play Voice
+              </>
+            ) : (
+              <>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                Speaking
+              </>
+            )}
+          </button>
         </div>
 
         {/* Inline loading row — shown inside the panel while fetching */}
