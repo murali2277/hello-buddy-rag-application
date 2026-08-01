@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegis-reader-frontend
+  namespace: aegis-reader
+  labels:
+    app: aegis-reader-frontend
+spec:
+  # Use ClusterIP when exposing via Ingress (recommended for production).
+  # If you want to bypass Ingress and expose the frontend directly via an AWS NLB,
+  # change the type to "LoadBalancer".
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 80
+    protocol: TCP
+    name: http
+  selector:
+    app: aegis-reader-frontend

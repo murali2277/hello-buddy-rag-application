@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aegis-reader-ingress
+  namespace: aegis-reader
+  annotations:
+    # Specifies that the AWS Load Balancer Controller should manage this ingress
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    # EKS with Fargate or VPC CNI matches "ip" target type to route directly to Pod IPs
+    alb.ingress.kubernetes.io/target-type: ip
+    
+    # Listen ports (HTTP only by default; see HTTPS settings below)
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    
+    # --- Optional: SSL / HTTPS Configuration ---
+    # To enable HTTPS, uncomment the annotations below and replace the ACM Certificate ARN
+    # alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    # alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:us-east-1:123456789012:certificate/uuid-here
+    # alb.ingress.kubernetes.io/ssl-redirect: '443'
+spec:
+  rules:
+  - http:
+      paths:
+      # Route backend API calls to the backend service
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: aegis-reader-backend
+            port:
+              number: 8000
+      # Route all other frontend requests to the static Nginx host
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: aegis-reader-frontend
+            port:
+              number: 80

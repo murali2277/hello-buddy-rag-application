@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-reader-backend
+  namespace: aegis-reader
+  labels:
+    app: aegis-reader-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aegis-reader-backend
+  template:
+    metadata:
+      labels:
+        app: aegis-reader-backend
+    spec:
+      containers:
+      - name: backend
+        # Replace this with your actual ECR Image URI (e.g. <aws_account_id>.dkr.ecr.<region>.amazonaws.com/aegis-reader-backend:latest)
+        image: murali2277/hello-buddy-backend:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+          name: http
+        env:
+        - name: PORT
+          value: "8000"
+        - name: GEMINI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: aegis-reader-secrets
+              key: GEMINI_API_KEY
+        - name: QDRANT_URL
+          valueFrom:
+            secretKeyRef:
+              name: aegis-reader-secrets
+              key: QDRANT_URL
+        - name: QDRANT_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: aegis-reader-secrets
+              key: QDRANT_API_KEY
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          timeoutSeconds: 5
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi

@@ -5,17 +5,23 @@ dist-ssr/
 .venv/
 venv/
 ENV/
+
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Environment variables
+# Environment variables / secrets (never commit real keys)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 *.env
 
 # Logs
@@ -26,6 +32,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
+
+# Frontend tooling caches
+.oxlintcache
+
+# Kubernetes secrets (contains real API credentials — never commit)
+k8s/secrets.yaml
 
 # Editor & OS files
 .vscode/
@@ -42,4 +54,3 @@ Thumbs.db
 # Data storage (Raw books and Markdown output)
 data/dataset/
 data/dataset_markdown/
-./logs

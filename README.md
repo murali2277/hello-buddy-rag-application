@@ -1,13 +1,13 @@
-# AegisReader: Enterprise Cybersecurity RAG-based Personal Knowledge Assistant
+# hello buddy: Enterprise Cybersecurity RAG-based Personal Knowledge Assistant
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.109.0+-009688.svg?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688.svg?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19.0.0-61DAFB.svg?style=flat&logo=react&logoColor=white)](https://react.dev/)
 [![Qdrant](https://img.shields.io/badge/Qdrant-Cloud--Vector--Store-red.svg?style=flat&logo=qdrant)](https://qdrant.tech/)
 [![Google Gemini](https://img.shields.io/badge/Gemini-2.5--Flash-orange.svg?style=flat&logo=google&logoColor=white)](https://ai.google.dev/)
 
-AegisReader is a production-grade, context-aware, and structurally grounded Retrieval-Augmented Generation (RAG) agent. It transforms offline cybersecurity reference libraries into an interactive, cited conversational expert system. It utilizes Docling for structural document processing, Qdrant Cloud for vector indexing, Google Gemini for language generation, FastAPI for server logic, and React for a dynamic, locked 3D user experience.
+hello buddy is a production-grade, context-aware, and structurally grounded Retrieval-Augmented Generation (RAG) agent. It transforms offline cybersecurity reference libraries into an interactive, cited conversational expert system. It utilizes Docling for structural document processing, Qdrant Cloud for vector indexing, Google Gemini for language generation, FastAPI for server logic, and React for a dynamic, locked 3D user experience.
 
 ---
 
@@ -17,7 +17,7 @@ AegisReader is a production-grade, context-aware, and structurally grounded Retr
 Cybersecurity reference manuals, incident response playbooks, and compliance standards are dense, multi-hundred-page documents. During active incidents or audits, security practitioners cannot afford to manually skim manuals. Standard keyword-based indexers lack semantic comprehension of technical queries (e.g., matching "privilege escalation vector" with "SUID exploitation"). Conversely, out-of-the-box Large Language Models (LLMs) suffer from hallucinations and lack the authority of verified literature, making their suggestions unsafe for critical production decisions.
 
 ### Business Value
-AegisReader bridges this gap by providing an **enterprise-grade personal expert**. It answers complex queries instantly with **zero hallucinations**, grounding all responses strictly inside the user's private library. It reduces incident investigation times from hours to seconds and provides auditors with instant, cited references to compliance frameworks.
+hello buddy bridges this gap by providing an **enterprise-grade personal expert**. It answers complex queries instantly with **zero hallucinations**, grounding all responses strictly inside the user's private library. It reduces incident investigation times from hours to seconds and provides auditors with instant, cited references to compliance frameworks.
 
 ### Goals
 - **High-Fidelity Extraction**: Retain structured elements like tables, header levels, and lists from scanned/complex PDF manuals.
@@ -35,7 +35,7 @@ AegisReader bridges this gap by providing an **enterprise-grade personal expert*
 
 ## Architecture
 
-AegisReader is structured as a decoupled, multi-tier system designed to separate heavy ingestion workloads from low-latency query traffic.
+hello buddy is structured as a decoupled, multi-tier system designed to separate heavy ingestion workloads from low-latency query traffic.
 
 ### High-Level Architecture
 The system consists of the following components:
@@ -49,7 +49,7 @@ graph TB
     subgraph Data_Ingestion_Pipeline["1. Data Ingestion & Indexing Pipeline (Python Cli)"]
         PDFs[Raw PDF Books] -->|Docling Layout Engine| MD[Parsed Markdown Archive]
         MD -->|Header-Aware Splitter| Chunks[Text Chunks + Metadata]
-        Chunks -->|Gemini API text-embedding-004| Vectors[768d Vector Embeddings]
+        Chunks -->|Gemini API gemini-embedding-2| Vectors[3072d Vector Embeddings]
         Vectors -->|Batch Upload| Qdrant[(Qdrant Cloud Cluster)]
     end
 
@@ -84,7 +84,7 @@ sequenceDiagram
     User->>UI: Enter query: "How to configure SUID privilege escalation?"
     UI->>UI: Disable inputs & trigger loading indicator
     UI->>API: POST /api/query { query: "...", results: 4 }
-    API->>API: Generate query embedding using text-embedding-004
+    API->>API: Generate query embedding using gemini-embedding-2
     API->>DB: Search collection "cybersecurity_books" (limit=4)
     DB-->>API: Return top 4 matched chunks + metadata (filename, header)
     API->>API: Compile context texts & format sources
@@ -100,17 +100,23 @@ sequenceDiagram
 
 ## Tech Stack
 
+> **Note on versions**: Python dependencies are intentionally unpinned in `requirements.txt` to stay on the latest stable releases. Versions shown below are the ranges observed in `package.json` / lockfiles at the time of writing.
+
 | Layer | Technology | Version | Selection Rationale |
 | :--- | :--- | :--- | :--- |
-| **Frontend** | React JS (Vite) | `19.2.7` | Fast virtual DOM reconciliation, rapid initial render times, and modular structure. |
-| **3D Engine** | Spline React | `4.1.0` | Provides hardware-accelerated WebGL rendering directly into React components. |
-| **Backend** | FastAPI | `0.109.0+` | Built on Starlette, provides fully asynchronous request handling, auto OpenAPI generation, and fast performance. |
-| **Server** | Uvicorn | `0.22.0` | Asynchronous ASGI server for Python running at near-native speeds. |
-| **Database** | Qdrant Cloud | `1.8.0` | Distributed cloud vector store supporting filtering by payload, fast cosine metrics, and managed scaling. |
-| **LLM Engine** | Gemini 2.5 Flash | `2.5-flash` | Low latency, cost-efficient generation, context-window (1M+ tokens), and native integration. |
-| **Parser** | Docling | `2.0.0` | Advanced PDF parser that preserves tables, bullet points, headers, and metadata tags during conversion. |
-| **TTS Engine** | Web Speech API | Native | Client-side HTML5 Synthesis requiring no external network roundtrips, licensing, or fees. |
-| **DevOps** | Docker / Compose | `24.0.0+` | Containerization ensuring identical environments between staging, development, and production. |
+| **Frontend** | React (Vite) | `^19.2.7` | Fast virtual DOM reconciliation, rapid initial render times, and modular structure. |
+| **Build Tool** | Vite | `^8.1.1` | Instant dev-server hot module replacement and optimized production bundling. |
+| **3D Engine** | Spline React | `^4.1.0` | Provides hardware-accelerated WebGL rendering directly into React components. |
+| **Backend** | FastAPI | unpinned (latest) | Built on Starlette, provides fully asynchronous request handling, auto OpenAPI generation, and fast performance. |
+| **Server** | Uvicorn | unpinned (latest) | Asynchronous ASGI server for Python running at near-native speeds. |
+| **Database** | Qdrant Cloud | managed | Distributed cloud vector store supporting filtering by payload, fast cosine metrics, and managed scaling. |
+| **LLM Engine** | Gemini 2.5 Flash | `gemini-2.5-flash` | Low latency, cost-efficient generation, large context window, and native integration. |
+| **Embeddings** | Gemini Embedding | `gemini-embedding-2` | 3072-dimension dense embeddings powering semantic similarity search in Qdrant. |
+| **Parser** | Docling | unpinned (latest) | Advanced PDF parser that preserves tables, bullet points, headers, and metadata tags during conversion. |
+| **TTS Engine** | Web Speech API | Native | Client-side HTML5 synthesis requiring no external network roundtrips, licensing, or fees. |
+| **Web Server** | Nginx (alpine) | unpinned (latest) | Serves the static frontend bundle and supports SPA routing inside the container. |
+| **DevOps** | Docker / Docker Compose | unpinned | Containerization ensuring identical environments between staging, development, and production. |
+| **Orchestration** | Kubernetes (AWS EKS) | managed | Declarative deployments with AWS Load Balancer Controller ingress. See [`k8s/README.md`](k8s/README.md). |
 
 ---
 
@@ -119,16 +125,19 @@ sequenceDiagram
 ```
 RAG_application/
 ├── data/                               # Data persistence layer (git ignored)
-│   ├── dataset/                        # Input storage for raw PDF/TXT books
-│   └── dataset_markdown/               # Normalized Markdown documents parsed by Docling
+│   ├── dataset/                        # Input storage for raw PDF/TXT books (25 titles)
+│   └── dataset_markdown/               # Normalized Markdown documents parsed by Docling (24 converted)
 ├── scripts/                            # Data ingestion pipelines & scripts
 │   ├── requirements.txt                # CLI dependencies (Docling, Qdrant, GenAI)
-│   ├── convert_books.py                # Batch PDF conversion automation script
-│   ├── index_books.py                  # Chunking, vector generation, and Qdrant ingestion
+│   ├── convert_books.py                # Batch PDF → Markdown conversion automation script
+│   ├── index_books.py                  # Header-aware chunking, embedding, and Qdrant ingestion
 │   └── query_books.py                  # Terminal utility for direct pipeline testing
 ├── backend/                            # FastAPI Application
 │   ├── main.py                         # API routing, CORS configurations, and runtime logic
-│   └── requirements.txt                # Web server dependencies
+│   ├── requirements.txt                # Web server dependencies
+│   ├── Dockerfile                      # Backend container image (python:3.11-slim)
+│   ├── .env.example                    # Backend environment variable template
+│   └── .env                            # Local secrets configuration file (git ignored)
 ├── frontend/                           # React Frontend Application
 │   ├── src/                            # Source directory
 │   │   ├── components/                 # Component tree
@@ -136,15 +145,29 @@ RAG_application/
 │   │   │   ├── WelcomeSection.jsx      # Portal Welcome Screen (Grid statistics, styling)
 │   │   │   └── GlowEffect.jsx          # Ambient light backdrops
 │   │   ├── App.jsx                     # Layout co-ordinator and localStorage session tracker
+│   │   ├── App.css                     # Component-level styles
 │   │   ├── index.css                   # Global tokens, color design rules, keyframes
 │   │   └── main.jsx                    # Presentation mounting node
 │   ├── public/                         # Public asset directory
+│   ├── dist/                           # Production build output (git ignored)
+│   ├── Dockerfile                      # Multi-stage frontend image (Node build + Nginx serve)
+│   ├── nginx.conf                      # Nginx SPA configuration for the container
 │   ├── vite.config.js                  # Frontend build configs
+│   ├── .env.example                    # Frontend environment variable template
+│   ├── .env                            # Local VITE_API_URL (git ignored)
 │   └── package.json                    # JS dependencies and build configurations
+├── k8s/                                # AWS EKS deployment manifests
+│   ├── namespace.yaml                  # `aegis-reader` Kubernetes namespace
+│   ├── secrets.yaml                    # Base64-encoded API credentials
+│   ├── backend-deployment.yaml         # Backend Deployment + probes + resources
+│   ├── backend-service.yaml            # Backend ClusterIP Service
+│   ├── frontend-deployment.yaml        # Frontend Deployment + probes + resources
+│   ├── frontend-service.yaml           # Frontend ClusterIP Service
+│   ├── ingress.yaml                    # ALB Ingress routing /api → backend, / → frontend
+│   └── README.md                       # Step-by-step EKS deployment guide
 ├── logs/                               # Log storage (git ignored)
 │   ├── conversion.log                  # PDF converter tracking logs
 │   └── indexing.log                    # Embedding generation and indexing trace logs
-├── .env                                # Local secrets configuration file
 └── README.md                           # Main documentation guide
 ```
 
@@ -193,16 +216,17 @@ RAG_application/
 
 ## Database Design (Vector Index)
 
-AegisReader uses a vector database to manage high-dimensional document spaces.
+hello buddy uses a vector database to manage high-dimensional document spaces.
 
-### Schema: Cybersecurity Books Collection
-- **Vector Dimension**: `3072` (using `text-embedding-004`)
+### Schema: `cybersecurity_books` Collection
+- **Vector Dimension**: `3072` (using `gemini-embedding-2`)
 - **Metric**: Cosine Similarity
+- **Current Corpus**: 24 converted books → 15,482 indexed chunks
 
-### Payload Schema (ChromaDB / Qdrant Metadata)
+### Payload Schema (Qdrant Metadata)
 ```json
 {
-  "source": "Linux_Basics_for_Hackers_2nd_Edition.md",
+  "source": "Linux_Basics_for_Hackers_2nd_Edition1.md",
   "headers": "Chapter 4: Basic Commands / File Manipulation",
   "text": "The SUID bit on files allows users to run an executable with permissions of the file owner..."
 }
@@ -215,16 +239,28 @@ Qdrant Cloud indexing automatically generates payload indexes on the `"source"` 
 
 ## API Documentation
 
+### `GET /api/health`
+Checks that backend services and credentials are active.
+
+#### Successful Response (`200 OK`)
+```json
+{
+  "status": "healthy",
+  "gemini_active": true,
+  "qdrant_active": true
+}
+```
+
 ### `POST /api/query`
 Resolves user queries against the indexed cybersecurity knowledge base.
 
-- **Authentication**: None (configurable via API keys)
-- **Rate Limit**: 30 requests / minute
+- **Authentication**: None (backend reads credentials from environment variables)
+- **Rate Limit**: None enforced by the app — upstream Gemini quota (HTTP `429`) may apply
 
 #### Request Body
 ```json
 {
-  "query": "What are the common privileges escalation methods in Linux?",
+  "query": "What are the common privilege escalation methods in Linux?",
   "results": 4
 }
 ```
@@ -235,21 +271,43 @@ Resolves user queries against the indexed cybersecurity knowledge base.
   "answer": "SUID privilege escalation is a common method in Linux. It involves exploiting files with the Set Owner User ID permission bit set...",
   "citations": [
     {
-      "source": "Linux_Basics_for_Hackers_2nd_Edition1.md"
+      "source": "Linux_Basics_for_Hackers_2nd_Edition1.md",
+      "headers": "Chapter 4: Basic Commands / File Manipulation"
     }
   ],
   "contexts": [
     {
-      "text": "Context: Basic Linux Commands\n\nSUID permission bits allow execution...",
-      "metadata": {
-        "source": "Linux_Basics_for_Hackers_2nd_Edition1.md"
-      }
+      "text": "SUID permission bits allow execution with the file owner's privileges...",
+      "source": "Linux_Basics_for_Hackers_2nd_Edition1.md",
+      "headers": "Chapter 4: Basic Commands / File Manipulation"
     }
   ]
 }
 ```
 
-#### Error Response (`429 Too Many Requests`)
+#### Error Responses
+`503` — Services not configured (missing credentials):
+```json
+{
+  "detail": "Services not configured. Verify GEMINI_API_KEY and QDRANT credentials in .env"
+}
+```
+
+`404` — Collection not indexed:
+```json
+{
+  "detail": "Qdrant collection 'cybersecurity_books' not found."
+}
+```
+
+`400` — Embedding generation failed:
+```json
+{
+  "detail": "Gemini embedding failed: <reason>"
+}
+```
+
+`502` — LLM generation failed (e.g. upstream Gemini `429 RESOURCE_EXHAUSTED`):
 ```json
 {
   "detail": "Gemini Generation failed: 429 RESOURCE_EXHAUSTED. You exceeded your current quota."
@@ -261,7 +319,7 @@ Resolves user queries against the indexed cybersecurity knowledge base.
 ## Security & Performance
 
 ### Inputs & CORS Security
-- **CORS Handling**: Confined to local development origins (`http://localhost:5173`) to prevent raw cross-origin request injection.
+- **CORS Handling**: Currently permissive (`allow_origins=["*"]`) to support local development and multiple frontend hosts. For production, restrict this to your frontend origin (e.g. `http://localhost:5173` locally or your deployed domain) in `backend/main.py`.
 - **Input Sanitization**: Raw string queries are validated via Pydantic model patterns. Frontend sanitizes text templates before passing them to the browser's `SpeechSynthesis` interface to prevent speech-injection anomalies.
 
 ### Performance Highlights
@@ -288,29 +346,38 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r scripts/requirements.txt
 
-# Add variables to .env
-echo GEMINI_API_KEY=your_key_here >> .env
-echo QDRANT_URL=your_qdrant_url >> .env
-echo QDRANT_API_KEY=your_qdrant_api_key >> .env
+# Configure credentials from the backend template (also used by the CLI scripts)
+copy backend\.env.example .env
 
 # Run conversion and indexing
 python scripts/convert_books.py
 python scripts/index_books.py
 ```
 
-### 2. Launch Backend Server
+> On Linux/macOS use `cp backend/.env.example .env`. Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `QDRANT_URL`, and `QDRANT_API_KEY` inside `.env` before indexing.
+
+### 2. (Optional) Test the pipeline from the terminal
+```bash
+python scripts/query_books.py "How to configure SUID privilege escalation?" --results 4
+```
+
+### 3. Launch Backend Server
 ```bash
 cd backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+copy .env.example .env
 uvicorn main:app --reload --port 8000
 ```
 
-### 3. Launch Frontend Client
+> The backend loads `.env` from the repository root and from its own `backend/` directory, so either location works.
+
+### 4. Launch Frontend Client
 ```bash
 cd ../frontend
 npm install
+copy .env.example .env
 npm run dev
 ```
 Open your browser to `http://localhost:5173`.
@@ -321,7 +388,8 @@ Open your browser to `http://localhost:5173`.
 
 | Variable | Description | Example | Required |
 | :--- | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | Google GenAI access key | `AIzaSyBw...` | **Yes** |
+| `GEMINI_API_KEY` | Google GenAI access key | `AIzaSyBw...` | **Yes** (or `GOOGLE_API_KEY`) |
+| `GOOGLE_API_KEY` | Accepted alternative to `GEMINI_API_KEY` | `AIzaSyBw...` | No |
 | `QDRANT_URL` | Cloud Cluster URL Endpoint | `https://foo-bar.qdrant.io` | **Yes** |
 | `QDRANT_API_KEY` | Access key for Qdrant Cloud | `xyz123...` | **Yes** |
 | `VITE_API_URL` | Backend URL address for frontend build | `http://localhost:8000` | No |
@@ -330,14 +398,9 @@ Open your browser to `http://localhost:5173`.
 
 ## Testing
 
-Execute backend routing and query unit tests:
-```bash
-cd backend
-pip install pytest httpx
-pytest -v
-```
+Backend unit tests are not yet included in this repository. In the meantime, validate the backend interactively with `scripts/query_books.py` (exercises embedding, Qdrant retrieval, and Gemini generation) and the `/api/health` endpoint.
 
-Execute frontend lint checks:
+Execute frontend lint checks (Oxlint):
 ```bash
 cd frontend
 npm run lint
@@ -347,28 +410,44 @@ npm run lint
 
 ## Deployment
 
+### Docker (Local / Registry)
+```bash
+# Backend
+docker build -t hello-buddy-backend ./backend
+
+# Frontend (VITE_API_URL is baked in at build time)
+docker build --build-arg VITE_API_URL="http://localhost:8000" -t hello-buddy-frontend ./frontend
+```
+
 ### Backend (Render Deployment)
-Ensure your Web Service start command matches:
+Ensure your Web Service start command matches either of:
 ```bash
 uvicorn main:app --host 0.0.0.0 --port $PORT
+```
+or (equivalent — `main.py` reads `PORT` and disables reload when `RENDER` is set):
+```bash
+python main.py
 ```
 Make sure `GEMINI_API_KEY`, `QDRANT_URL`, and `QDRANT_API_KEY` are defined in the Render Environment Variables tab.
 
 ### Frontend (Vercel Deployment)
 Add `VITE_API_URL` as a Vercel project environment variable pointing to your deployed Render API (e.g. `https://my-backend.onrender.com`). Run a clean Vercel deploy.
 
+### Kubernetes (AWS EKS)
+For a production cluster deployment using the AWS Load Balancer Controller, follow the step-by-step guide in [`k8s/README.md`](k8s/README.md). It covers ECR repository creation, image builds, secrets encoding, and ALB Ingress routing (`/api` → backend, `/` → frontend).
+
 ---
 
 ## Roadmap
 
-- **Short-term**: Fix trackpad pinch zoom limits (Done), support persistent chat history on the UI (Done).
-- **Mid-term**: Implement hybrid sparse-dense keywords parsing (BM25) to refine terminal syntax retrieval.
+- **Short-term**: Fix trackpad pinch zoom limits (Done); persist chat history across page refreshes (currently kept in React state, lost on refresh).
+- **Mid-term**: Implement hybrid sparse-dense keyword parsing (BM25) to refine terminal syntax retrieval; add automated backend unit tests (pytest).
 - **Long-term**: Expand Docling to read complex layout diagram metadata recursively.
 
 ---
 
 ## License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. Note: the repository does not yet contain a `LICENSE` file — it should be added to the repository root before formal distribution. Badge: [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ---
 
