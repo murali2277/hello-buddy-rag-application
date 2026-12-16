@@ -3,10 +3,8 @@ import sys
 import logging
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from qdrant_client import QdrantClient
-from google import genai
-from google.genai.errors import ClientError
 from dotenv import load_dotenv
 
 # Setup paths and environment
@@ -14,6 +12,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Try loading from the root directory first, then the backend directory
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
+import models  # reads its settings from the environment, so it must come after load_dotenv
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -32,7 +32,7 @@ app.add_middleware(
 
 class QueryRequest(BaseModel):
     query: str
-    results: int = 4
+    results: int = Field(default=4, ge=1, le=6)  # more would not fit in the LLM context
 
 class QueryResponse(BaseModel):
     answer: str
@@ -40,41 +40,42 @@ class QueryResponse(BaseModel):
     contexts: list[dict]
 
 # Load variables
-api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
 qdrant_url = os.environ.get("QDRANT_URL")
 qdrant_api_key = os.environ.get("QDRANT_API_KEY")
 
-if not api_key:
-    logger.error("GEMINI_API_KEY / GOOGLE_API_KEY not found in environment.")
 if not qdrant_url or not qdrant_api_key:
     logger.error("Qdrant credentials not found in environment.")
 
-# Initialize clients lazily or at startup
+# Initialize the database client at startup
 try:
-    genai_client = genai.Client(api_key=api_key) if api_key else None
     qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key) if qdrant_url else None
 except Exception as e:
-    logger.error(f"Failed to initialize API clients: {e}")
-    genai_client = None
+    logger.error(f"Failed to initialize Qdrant client: {e}")
     qdrant_client = None
 
-collection_name = "cybersecurity_books"
+collection_name = models.COLLECTION_NAME
 
 @app.get("/api/health")
 def health_check():
-    """Verify that backend services and credentials are active."""
+    """Verify that the models and the database are reachable."""
+    try:
+        qdrant_active = qdrant_client is not None and qdrant_client.collection_exists(collection_name)
+    except Exception as e:
+        logger.error(f"Qdrant health check failed: {e}")
+        qdrant_active = False
     return {
         "status": "healthy",
-        "gemini_active": genai_client is not None,
-        "qdrant_active": qdrant_client is not None and qdrant_client.collection_exists(collection_name)
+        "llm_servers_active": sum(models.has_model(url, models.LLM_MODEL) for url in models.LLM_URLS),
+        "embedding_active": models.has_model(models.EMBED_URL, models.EMBED_MODEL),
+        "qdrant_active": qdrant_active
     }
 
 @app.post("/api/query", response_model=QueryResponse)
-async def query_rag(request: QueryRequest):
-    if not genai_client or not qdrant_client:
+def query_rag(request: QueryRequest):
+    if not qdrant_client:
         raise HTTPException(
             status_code=503, 
-            detail="Services not configured. Verify GEMINI_API_KEY and QDRANT credentials in .env"
+            detail="Database not configured. Verify QDRANT_URL and QDRANT_API_KEY in .env"
         )
     
     if not qdrant_client.collection_exists(collection_name):
@@ -85,21 +86,14 @@ async def query_rag(request: QueryRequest):
 
     logger.info(f"Received query: '{request.query}'")
 
-    # 1. Generate embedding for query using gemini-embedding-2
+    # 1. Generate embedding for the query
     try:
-        response = genai_client.models.embed_content(
-            model="gemini-embedding-2",
-            contents=request.query
-        )
-        query_embedding = response.embeddings[0].values
-    except ClientError as ce:
-        logger.error(f"Gemini ClientError during embedding: {ce}")
-        raise HTTPException(status_code=400, detail=f"Gemini embedding failed: {ce.message}")
-    except Exception as e:
-        logger.error(f"Unexpected error during embedding generation: {e}")
-        raise HTTPException(status_code=500, detail="Internal server error generating query embedding.")
+        query_embedding = models.embed_query(request.query)
+    except models.ModelError as e:
+        logger.error(str(e))
+        raise HTTPException(status_code=502, detail="The embedding model is not available.")
 
-    # 2. Search in Qdrant Cloud
+    # 2. Search in Qdrant
     try:
         search_result = qdrant_client.query_points(
             collection_name=collection_name,
@@ -146,7 +140,7 @@ async def query_rag(request: QueryRequest):
                 "headers": headers
             })
 
-    # 4. Generate answer from Gemini using system instructions
+    # 4. Generate the answer using system instructions
     system_instruction = (
         "You are an expert cybersecurity teaching assistant named 'hello buddy'. Answer the user's question accurately "
         "and comprehensively based ONLY on the provided book context. If the answer cannot be found "
@@ -157,15 +151,10 @@ async def query_rag(request: QueryRequest):
     prompt = f"Context from Cybersecurity Books:\n\n{context_str}\nQuestion: {request.query}\n\nAnswer:"
 
     try:
-        gemini_response = genai_client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config={"system_instruction": system_instruction}
-        )
-        answer = gemini_response.text
-    except Exception as e:
-        logger.error(f"Gemini content generation failed: {e}")
-        raise HTTPException(status_code=502, detail=f"Gemini Generation failed: {str(e)}")
+        answer = models.generate(system_instruction, prompt)
+    except models.ModelError as e:
+        logger.error(str(e))
+        raise HTTPException(status_code=502, detail="The language model is not available.")
 
     return QueryResponse(
         answer=answer,

@@ -1,5 +1,20 @@
-# Runs the whole app on one machine with a self-hosted Qdrant database.
-# Needs a .env file next to this one with GEMINI_API_KEY and QDRANT_API_KEY.
+# Runs the app on one machine with a self-hosted Qdrant database. The models run on other
+# machines and are reached through the SSH tunnels in deploy/model-tunnel@.service.
+# Needs a .env file next to this one with QDRANT_API_KEY. The other values are optional.
+
+x-backend-env: &backend-env
+  QDRANT_URL: http://qdrant:6333
+  QDRANT_API_KEY: ${QDRANT_API_KEY:?missing}
+  COLLECTION_NAME: ${COLLECTION_NAME:-cybersecurity_books}
+  LLM_URLS: ${LLM_URLS:-http://host.docker.internal:11502,http://host.docker.internal:11504}
+  LLM_MODEL: ${LLM_MODEL:-qwen3.5:2b}
+  LLM_CONTEXT: ${LLM_CONTEXT:-8192}
+  LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-800}
+  LLM_TIMEOUT: ${LLM_TIMEOUT:-120}
+  EMBED_URL: ${EMBED_URL:-http://host.docker.internal:11503}
+  EMBED_MODEL: ${EMBED_MODEL:-qwen3-embedding:0.6b}
+  RENDER: "true" # turns off dev auto-reload in main.py
+
 services:
   qdrant:
     image: qdrant/qdrant:latest
@@ -12,11 +27,9 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
-    environment:
-      GEMINI_API_KEY: ${GEMINI_API_KEY:?missing}
-      QDRANT_URL: http://qdrant:6333
-      QDRANT_API_KEY: ${QDRANT_API_KEY:?missing}
-      RENDER: "true" # turns off dev auto-reload in main.py
+    environment: *backend-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - qdrant
 
@@ -32,6 +45,21 @@ services:
       - ./nginx.compose.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
+
+  # Run on demand: docker compose up -d --build indexer
+  indexer:
+    profiles: ["tools"]
+    build: ./backend
+    command: ["python", "/work/scripts/index_books.py"]
+    environment: *backend-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./backend:/work/backend:ro
+      - ./scripts:/work/scripts:ro
+      - ./data:/work/data:ro
+    depends_on:
+      - qdrant
 
 volumes:
   qdrant_data:

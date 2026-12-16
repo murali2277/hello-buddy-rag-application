@@ -1,0 +1,14 @@
+# Connects this machine to Ollama on another box over SSH.
+# model-tunnel@box2 opens port 11502 here, box3 opens 11503, and box4 opens 11504.
+# 172.17.0.1 is Docker's own address: containers can reach it, the internet cannot.
+[Unit]
+Description=SSH tunnel to Ollama on %i
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/bin/bash -c 'h=%i; exec ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -L 172.17.0.1:1150$${h#box}:127.0.0.1:11434 $$h'
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

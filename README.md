@@ -333,7 +333,8 @@ Resolves user queries against the indexed cybersecurity knowledge base.
 ### Prerequisites
 - Python `3.10` or higher
 - Node.js `18.0.0` or higher
-- Gemini API Key
+- [Ollama](https://ollama.com) with `qwen3.5:2b` and `qwen3-embedding:0.6b` downloaded
+- A Qdrant server
 
 ### 1. Ingest Data locally
 ```bash
@@ -354,7 +355,7 @@ python scripts/convert_books.py
 python scripts/index_books.py
 ```
 
-> On Linux/macOS use `cp backend/.env.example .env`. Set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), `QDRANT_URL`, and `QDRANT_API_KEY` inside `.env` before indexing.
+> On Linux/macOS use `cp backend/.env.example .env`. Set `QDRANT_URL`, `QDRANT_API_KEY`, `LLM_URLS`, and `EMBED_URL` inside `.env` before indexing.
 
 ### 2. (Optional) Test the pipeline from the terminal
 ```bash
@@ -388,10 +389,18 @@ Open your browser to `http://localhost:5173`.
 
 | Variable | Description | Example | Required |
 | :--- | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | Google GenAI access key | `AIzaSyBw...` | **Yes** (or `GOOGLE_API_KEY`) |
-| `GOOGLE_API_KEY` | Accepted alternative to `GEMINI_API_KEY` | `AIzaSyBw...` | No |
-| `QDRANT_URL` | Cloud Cluster URL Endpoint | `https://foo-bar.qdrant.io` | **Yes** |
-| `QDRANT_API_KEY` | Access key for Qdrant Cloud | `xyz123...` | **Yes** |
+| `QDRANT_URL` | Qdrant server address | `http://localhost:6333` | **Yes** |
+| `QDRANT_API_KEY` | Access key for Qdrant | `xyz123...` | **Yes** |
+| `COLLECTION_NAME` | Qdrant collection to use | `cybersecurity_books` | No |
+| `LLM_URLS` | Ollama servers for answers, comma-separated. The first is used, the others are backups | `http://localhost:11434` | No |
+| `LLM_MODEL` | Model that writes the answers | `qwen3.5:2b` | No |
+| `LLM_CONTEXT` | LLM context size in tokens | `8192` | No |
+| `LLM_MAX_TOKENS` | Longest answer in tokens | `800` | No |
+| `LLM_TIMEOUT` | Seconds to wait for an LLM server before trying the next | `120` | No |
+| `EMBED_URL` | Ollama server for embeddings | `http://localhost:11434` | No |
+| `EMBED_MODEL` | Embedding model. After changing it, run `index_books.py --reset` | `qwen3-embedding:0.6b` | No |
+| `EMBED_QUERY_PREFIX` | Instruction added to questions before embedding. Set it to empty for models that don't use one | see `backend/models.py` | No |
+| `EMBED_TIMEOUT` | Seconds to wait for a batch of embeddings | `300` | No |
 | `VITE_API_URL` | Backend URL address for frontend build | `http://localhost:8000` | No |
 
 ---

@@ -1,4 +1,4 @@
 docling
 python-dotenv
-google-genai
+httpx
 qdrant-client

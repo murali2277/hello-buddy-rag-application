@@ -1,8 +1,6 @@
 import os
 import sys
 import argparse
-import time
-from pathlib import Path
 
 # Load environment variables
 try:
@@ -11,38 +9,12 @@ try:
 except ImportError:
     pass
 
-def embed_with_retry(client, model, contents, max_retries=5, initial_delay=3):
-    """Call the embedding API with exponential backoff for query rate limits."""
-    from google.genai.errors import ClientError
-    delay = initial_delay
-    for attempt in range(max_retries):
-        try:
-            response = client.models.embed_content(
-                model=model,
-                contents=contents
-            )
-            return response
-        except ClientError as e:
-            if "quota" in str(e).lower() or "limit" in str(e).lower() or e.code == 429:
-                print(f"[WARN] Gemini API rate limit hit. Retrying in {delay} seconds (attempt {attempt + 1}/{max_retries})...")
-                time.sleep(delay)
-                delay *= 2
-            else:
-                raise e
-        except Exception as e:
-            print(f"[WARN] Connection error: {e}. Retrying in {delay} seconds...")
-            time.sleep(delay)
-            delay *= 2
-    return client.models.embed_content(model=model, contents=contents)
+# Model settings are shared with the backend
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(BASE_DIR, "backend"))
+import models
 
 def main():
-    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if not api_key:
-        print("\n[ERROR] GEMINI_API_KEY or GOOGLE_API_KEY environment variable is not set.")
-        print("Please create a .env file containing:")
-        print("GEMINI_API_KEY=your_gemini_api_key_here\n")
-        sys.exit(1)
-        
     qdrant_url = os.environ.get("QDRANT_URL")
     qdrant_api_key = os.environ.get("QDRANT_API_KEY")
     if not qdrant_url or not qdrant_api_key:
@@ -54,9 +26,8 @@ def main():
         
     try:
         from qdrant_client import QdrantClient
-        from google import genai
     except ImportError:
-        print("[ERROR] Required libraries (qdrant-client, google-genai) are not fully installed.")
+        print("[ERROR] Required library qdrant-client is not installed.")
         sys.exit(1)
         
     parser = argparse.ArgumentParser(description="Query the cybersecurity books RAG application.")
@@ -65,29 +36,23 @@ def main():
     args = parser.parse_args()
     
     # Initialize Clients
-    client = genai.Client()
     qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-    collection_name = "cybersecurity_books"
+    collection_name = models.COLLECTION_NAME
     
     if not qdrant_client.collection_exists(collection_name):
-        print(f"[ERROR] Collection '{collection_name}' does not exist in Qdrant Cloud. Please run index_books.py first.")
+        print(f"[ERROR] Collection '{collection_name}' does not exist in Qdrant. Please run index_books.py first.")
         sys.exit(1)
         
-    print(f"\n[INFO] Querying Qdrant Cloud: '{args.query}'")
+    print(f"\n[INFO] Querying Qdrant: '{args.query}'")
     
-    # 1. Embed the query with retry logic
+    # 1. Embed the query
     try:
-        response = embed_with_retry(
-            client=client,
-            model="gemini-embedding-2",
-            contents=args.query
-        )
-        query_embedding = response.embeddings[0].values
+        query_embedding = models.embed_query(args.query)
     except Exception as e:
         print(f"[ERROR] Failed to generate query embedding: {e}")
         sys.exit(1)
         
-    # 2. Search in Qdrant Cloud using the modern query_points API
+    # 2. Search in Qdrant using the modern query_points API
     try:
         response = qdrant_client.query_points(
             collection_name=collection_name,
@@ -96,7 +61,7 @@ def main():
         )
         search_result = response.points
     except Exception as e:
-        print(f"[ERROR] Failed to query Qdrant Cloud: {e}")
+        print(f"[ERROR] Failed to query Qdrant: {e}")
         sys.exit(1)
         
     documents = []
@@ -138,17 +103,13 @@ def main():
     
     prompt = f"Context from Cybersecurity Books:\n\n{context}\nQuestion: {args.query}\n\nAnswer:"
     
-    # 4. Generate response using Gemini
+    # 4. Generate the answer
     try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config={"system_instruction": system_instruction}
-        )
+        answer = models.generate(system_instruction, prompt)
         print("="*60)
-        print("GEMINI ANSWER:")
+        print("ANSWER:")
         print("="*60)
-        print(response.text)
+        print(answer)
         print("="*60)
         
         # Print citations explicitly
@@ -162,7 +123,7 @@ def main():
         print()
         
     except Exception as e:
-        print(f"[ERROR] Failed to generate answer from Gemini: {e}")
+        print(f"[ERROR] Failed to generate answer: {e}")
         sys.exit(1)
 
 if __name__ == "__main__":

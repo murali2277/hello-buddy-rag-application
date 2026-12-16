@@ -29,6 +29,10 @@ try:
 except ImportError:
     pass
 
+# Model settings are shared with the backend
+sys.path.insert(0, os.path.join(BASE_DIR, "backend"))
+import models
+
 def split_text_simple(text: str, filename: str, max_chars: int, overlap_chars: int, metadata: dict = None, header_path: str = "") -> list[dict]:
     """Helper to split a text block into overlapping chunks of max_chars."""
     if metadata is None:
@@ -183,47 +187,27 @@ def chunk_markdown_file(filepath: Path, max_chars: int = 3000, overlap_chars: in
         
     return chunks
 
-def embed_with_retry(client, model, contents, max_retries=6, initial_delay=4):
-    """Call the embedding API with exponential backoff for rate limits."""
-    from google.genai.errors import ClientError
+def embed_with_retry(texts, max_retries=6, initial_delay=4):
+    """Embed a batch of texts, waiting and retrying if the embedding server is unavailable."""
     delay = initial_delay
-    for attempt in range(max_retries):
+    for attempt in range(1, max_retries + 1):
         try:
-            response = client.models.embed_content(
-                model=model,
-                contents=contents
-            )
-            return response
-        except ClientError as e:
-            if "quota" in str(e).lower() or "limit" in str(e).lower() or e.code == 429:
-                logger.warning(f"Rate limit hit (429/quota). Retrying in {delay} seconds (attempt {attempt + 1}/{max_retries})...")
-                time.sleep(delay)
-                delay *= 2
-            else:
-                raise e
-        except Exception as e:
-            logger.warning(f"Network error: {e}. Retrying in {delay} seconds (attempt {attempt + 1}/{max_retries})...")
+            return models.embed_documents(texts)
+        except models.ModelError as e:
+            if attempt == max_retries:
+                raise
+            logger.warning(f"{e}. Retrying in {delay} seconds (attempt {attempt}/{max_retries})...")
             time.sleep(delay)
             delay *= 2
-            
-    # Final attempt that will propagate the exception if it fails
-    return client.models.embed_content(model=model, contents=contents)
 
 def main():
-    parser = argparse.ArgumentParser(description="Index cybersecurity books into Qdrant Cloud.")
+    parser = argparse.ArgumentParser(description="Index cybersecurity books into Qdrant.")
     parser.add_argument(
         "--reset", 
         action="store_true", 
-        help="Delete and recreate the cybersecurity_books collection in Qdrant Cloud to start fresh"
+        help="Delete and recreate the collection to start fresh (needed after changing EMBED_MODEL)"
     )
     args = parser.parse_args()
-    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if not api_key:
-        logger.error("GEMINI_API_KEY or GOOGLE_API_KEY environment variable is not set. Please set it in your .env file.")
-        print("\n[ERROR] No API key found. Please create a .env file containing:")
-        print("GEMINI_API_KEY=your_gemini_api_key_here\n")
-        sys.exit(1)
-        
     qdrant_url = os.environ.get("QDRANT_URL")
     qdrant_api_key = os.environ.get("QDRANT_API_KEY")
     if not qdrant_url or not qdrant_api_key:
@@ -235,32 +219,39 @@ def main():
         
     try:
         from qdrant_client import QdrantClient
-        from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
-        from google import genai
+        from qdrant_client.models import Distance, VectorParams, PointStruct
     except ImportError:
-        logger.error("Required libraries (qdrant-client, google-genai) are not fully installed.")
+        logger.error("Required library qdrant-client is not installed.")
         sys.exit(1)
         
-    # Initialize Gemini Client
-    client = genai.Client()
-    
     # Initialize Qdrant Client
-    qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-    collection_name = "cybersecurity_books"
+    qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key, timeout=60)
+    collection_name = models.COLLECTION_NAME
+    
+    # The vector size depends on the embedding model, so ask the model
+    vector_size = len(embed_with_retry(["test"])[0])
+    logger.info(f"Embedding model {models.EMBED_MODEL} is ready ({vector_size} dimensions)")
     
     # Create or verify collection
     if args.reset and qdrant_client.collection_exists(collection_name):
-        logger.info(f"Reset flag set. Deleting existing collection '{collection_name}' in Qdrant Cloud to start fresh...")
+        logger.info(f"Reset flag set. Deleting existing collection '{collection_name}' to start fresh...")
         qdrant_client.delete_collection(collection_name)
         
     if not qdrant_client.collection_exists(collection_name):
-        logger.info(f"Creating collection '{collection_name}' in Qdrant Cloud with dimension 3072...")
+        logger.info(f"Creating collection '{collection_name}' with dimension {vector_size}...")
         qdrant_client.create_collection(
             collection_name=collection_name,
-            vectors_config=VectorParams(size=3072, distance=Distance.COSINE)
+            vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE)
         )
     else:
-        logger.info(f"Collection '{collection_name}' already exists in Qdrant Cloud. Resuming indexing...")
+        existing_size = qdrant_client.get_collection(collection_name).config.params.vectors.size
+        if existing_size != vector_size:
+            logger.error(
+                f"Collection '{collection_name}' has {existing_size} dimensions but {models.EMBED_MODEL} "
+                f"produces {vector_size}. Run again with --reset to rebuild it."
+            )
+            sys.exit(1)
+        logger.info(f"Collection '{collection_name}' already exists. Resuming indexing...")
     
     input_dir = Path(os.path.join(BASE_DIR, "data", "dataset_markdown"))
     if not input_dir.exists():
@@ -275,85 +266,46 @@ def main():
     logger.info(f"Found {len(md_files)} Markdown files to process.")
     
     # Process files
+    total_indexed = 0
+    failed_chunks = 0
     for file_idx, md_path in enumerate(md_files, 1):
-        # Check if this book is already indexed in Qdrant Cloud
-        try:
-            count_result = qdrant_client.count(
-                collection_name=collection_name,
-                count_filter=Filter(
-                    must=[
-                        FieldCondition(
-                            key="source",
-                            match=MatchValue(value=md_path.name)
-                        )
-                    ]
-                )
-            )
-            if count_result.count > 0:
-                logger.info(f"[{file_idx}/{len(md_files)}] Skipping {md_path.name} (already indexed {count_result.count} chunks in Qdrant Cloud)")
-                continue
-        except Exception as e:
-            logger.warning(f"Failed to check Qdrant index status for {md_path.name}: {e}. Indexing anyway.")
-
-        logger.info(f"[{file_idx}/{len(md_files)}] Chunking: {md_path.name}")
         chunks = chunk_markdown_file(md_path)
         total_chunks = len(chunks)
-        logger.info(f"Created {total_chunks} chunks for {md_path.name}")
+        logger.info(f"[{file_idx}/{len(md_files)}] {md_path.name}: {total_chunks} chunks")
         
-        if total_chunks == 0:
-            continue
-            
-        # Batch upload to Qdrant Cloud
-        batch_size = 50
+        # Fixed ids mean an interrupted run can resume without gaps or duplicates
+        relative_path = md_path.relative_to(input_dir).as_posix()
+        chunk_ids = [str(uuid.uuid5(uuid.NAMESPACE_URL, f"{relative_path}#{i}")) for i in range(total_chunks)]
+        
+        batch_size = 16
+        total_batches = (total_chunks + batch_size - 1) // batch_size
         for i in range(0, total_chunks, batch_size):
-            batch = chunks[i:i+batch_size]
-            batch_texts = [c["text"] for c in batch]
-            batch_metadatas = [c["metadata"] for c in batch]
-            batch_ids = [str(uuid.uuid4()) for _ in batch]
-            
-            logger.info(f"Generating embeddings for batch {i//batch_size + 1}/{(total_chunks + batch_size - 1)//batch_size} ({len(batch)} chunks)...")
-            
+            ids = chunk_ids[i:i+batch_size]
             try:
-                # Call Gemini embedding API with retry logic
-                response = embed_with_retry(
-                    client=client,
-                    model="gemini-embedding-2",
-                    contents=batch_texts
-                )
+                stored = qdrant_client.retrieve(collection_name, ids=ids, with_payload=False, with_vectors=False)
+                stored_ids = {str(point.id) for point in stored}
+                batch = [(id_, chunk) for id_, chunk in zip(ids, chunks[i:i+batch_size]) if id_ not in stored_ids]
                 
-                # Extract embeddings
-                batch_embeddings = [emb.values for emb in response.embeddings]
-                
-                # Prepare points for Qdrant
-                points = []
-                for idx, (text, vector, meta) in enumerate(zip(batch_texts, batch_embeddings, batch_metadatas)):
-                    points.append(
-                        PointStruct(
-                            id=batch_ids[idx],
-                            vector=vector,
-                            payload={
-                                "text": text,
-                                **meta
-                            }
-                        )
+                if batch:
+                    logger.info(f"Embedding batch {i//batch_size + 1}/{total_batches} ({len(batch)} chunks)...")
+                    vectors = embed_with_retry([chunk["text"] for _, chunk in batch])
+                    qdrant_client.upsert(
+                        collection_name=collection_name,
+                        points=[
+                            PointStruct(id=id_, vector=vector, payload={"text": chunk["text"], **chunk["metadata"]})
+                            for (id_, chunk), vector in zip(batch, vectors)
+                        ]
                     )
-                
-                # Upsert points to Qdrant Cloud
-                qdrant_client.upsert(
-                    collection_name=collection_name,
-                    points=points
-                )
-                
-                # Add a short delay after each batch to avoid spamming the free tier quota
-                time.sleep(2)
-                
+                total_indexed += len(ids)
             except Exception as e:
-                logger.error(f"Error indexing batch {i} to {i+len(batch)} of {md_path.name}: {e}", exc_info=True)
-                
-        logger.info(f"Finished indexing {md_path.name} to Qdrant Cloud.")
+                failed_chunks += len(ids)
+                logger.error(f"Error indexing batch {i//batch_size + 1} of {md_path.name}: {e}")
         
-    logger.info(f"Successfully chunked and indexed all books. Qdrant Cloud collection populated!")
-    print(f"\n[SUCCESS] Qdrant Cloud collection '{collection_name}' populated.")
+    count = qdrant_client.count(collection_name).count
+    if failed_chunks:
+        logger.error(f"{failed_chunks} chunks failed. Run this script again to index only what is missing.")
+        sys.exit(1)
+    logger.info(f"All {total_indexed} chunks are indexed. Collection '{collection_name}' holds {count} records.")
 
 if __name__ == "__main__":
     main()
